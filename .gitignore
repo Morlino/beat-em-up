@@ -1,0 +1,28 @@
+# Godot 4+ generated data and editor cache
+.godot/
+*.import
+
+# Android export output and local signing data
+/android/
+*.keystore
+*.jks
+
+# Exported builds
+/build/
+/dist/
+/export/
+/export_presets.cfg
+
+# Temporary and OS-generated files
+*.tmp
+*.bak
+*.backup
+*.swp
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE and editor local settings
+.vscode/
+.idea/
