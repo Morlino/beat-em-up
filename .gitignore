@@ -1,6 +1,7 @@
 # Godot 4+ generated data and editor cache
 .godot/
 *.import
+*.uid
 
 # Android export output and local signing data
 /android/
