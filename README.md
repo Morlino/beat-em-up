@@ -16,9 +16,11 @@ The exact engine features configured in this project are recorded in `project.go
 - `scenes/` - reusable scenes and level files
   - `player.tscn` - movable `CharacterBody2D` player
   - `test_level.tscn` - small movement test environment
+  - `hud.tscn` - top-left player portrait, level, HP, and energy display
 - `scripts/` - gameplay and utility scripts
   - `main.gd` - entry-scene wiring validation
   - `player.gd` - lane movement, normalization, facing, and jump handling
+  - `hud.gd` - top-left level, HP, and energy display values
 - `resources/` - reusable resource definitions and configuration
 - `assets/` - art, audio, fonts, and other game assets
 - `GAME_DESIGN.md` - gameplay scope and design direction
@@ -36,6 +38,7 @@ The exact engine features configured in this project are recorded in `project.go
 
 - Arrow keys: move horizontally and vertically in the fighting lane
 - Enter or Space: jump
+- Q: punch combo; tap or press repeatedly for hits 1, 2, and 3
 - WASD custom actions can be configured in Godot's Input Map for WASD controls
 
 ## Current milestone

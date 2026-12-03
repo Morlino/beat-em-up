@@ -1,7 +1,9 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
 [ext_resource type="Texture2D" path="res://assets/player_placeholder.svg" id="2_visual"]
+[ext_resource type="Texture2D" path="res://assets/punch_trail.png" id="3_trail"]
+[ext_resource type="Texture2D" path="res://assets/knockup_effect.png" id="4_knockup"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]
 radius = 18.0
@@ -18,3 +20,14 @@ texture = ExtResource("2_visual")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, -24)
 shape = SubResource("CapsuleShape2D_player")
+
+[node name="ComboEffects" type="Node2D" parent="."]
+position = Vector2(0, -32)
+
+[node name="PunchTrail" type="Sprite2D" parent="ComboEffects"]
+visible = false
+texture = ExtResource("3_trail")
+
+[node name="KnockupEffect" type="Sprite2D" parent="ComboEffects"]
+visible = false
+texture = ExtResource("4_knockup")
