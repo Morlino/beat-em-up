@@ -13,6 +13,7 @@ var facing_direction: int = 1
 
 var _jump_elapsed: float = 0.0
 var _is_jumping: bool = false
+var _visual_rest_position: Vector2
 
 @onready var visual: Sprite2D = $Visual
 
@@ -20,6 +21,8 @@ var _is_jumping: bool = false
 func _ready() -> void:
 	if visual == null:
 		push_error("Player: Visual child is missing.")
+	else:
+		_visual_rest_position = visual.position
 
 
 func _physics_process(delta: float) -> void:
@@ -82,16 +85,16 @@ func _process_jump(delta: float) -> void:
 
 	if not _is_jumping:
 		if visual != null:
-			visual.position.y = 0.0
+			visual.position = _visual_rest_position
 		return
 
 	_jump_elapsed += delta
 	var jump_progress := clampf(_jump_elapsed / jump_duration, 0.0, 1.0)
 	if visual != null:
-		visual.position.y = -4.0 * jump_height * jump_progress * (1.0 - jump_progress)
+		visual.position.y = _visual_rest_position.y - 4.0 * jump_height * jump_progress * (1.0 - jump_progress)
 
 	if jump_progress >= 1.0:
 		_is_jumping = false
 		_jump_elapsed = 0.0
 		if visual != null:
-			visual.position.y = 0.0
+			visual.position = _visual_rest_position
