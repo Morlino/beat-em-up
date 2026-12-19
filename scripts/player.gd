@@ -6,47 +6,44 @@ extends CharacterBody2D
 @export var lane_max_x: float = 1240.0
 @export var lane_min_y: float = 330.0
 @export var lane_max_y: float = 620.0
-@export var jump_height: float = 72.0
-@export var jump_duration: float = 0.55
-@export var combo_attack_duration: float = 0.28
-@export var combo_chain_window: float = 0.55
-@export var combo_lunge_distance: float = 28.0
-@export var finisher_lunge_distance: float = 54.0
-@export var finisher_knockup_height: float = 48.0
 
 var facing_direction: int = 1
+var _is_attacking: bool = false
 
-var _jump_elapsed: float = 0.0
-var _is_jumping: bool = false
-var _visual_rest_position: Vector2
-var _combo_step: int = 0
-var _combo_elapsed: float = 0.0
-var _combo_chain_elapsed: float = 0.0
-
-@onready var visual: Sprite2D = $Visual
-@onready var punch_trail: Sprite2D = $ComboEffects/PunchTrail
-@onready var finisher_effect: Sprite2D = $ComboEffects/KnockupEffect
+@onready var visual: AnimatedSprite2D = $Visual
 
 
 func _ready() -> void:
 	_register_hand_attack_action()
-	if punch_trail != null:
-		punch_trail.visible = false
-	if finisher_effect != null:
-		finisher_effect.visible = false
 	if visual == null:
 		push_error("Player: Visual child is missing.")
-	else:
-		_visual_rest_position = visual.position
+		return
+
+	if visual.sprite_frames == null:
+		push_error("Player: Visual has no SpriteFrames resource.")
+		return
+	for animation_name in ["idle", "walk", "punch"]:
+		if not visual.sprite_frames.has_animation(animation_name):
+			push_error("Player: Required animation '%s' is missing." % animation_name)
+			return
+
+	visual.animation_finished.connect(_on_animation_finished)
+	visual.play("idle")
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if visual == null or visual.sprite_frames == null:
+		return
+
 	_process_lane_movement()
-	_process_jump(delta)
-	_process_hand_combo(delta)
 	move_and_slide()
 	position.x = clampf(position.x, lane_min_x, lane_max_x)
 	position.y = clampf(position.y, lane_min_y, lane_max_y)
+
+	if Input.is_action_just_pressed("hand_attack") and not _is_attacking:
+		_start_hand_attack()
+
+	_update_animation()
 
 
 func _process_lane_movement() -> void:
@@ -63,9 +60,7 @@ func _process_lane_movement() -> void:
 	elif lane_direction.x > 0.0:
 		facing_direction = 1
 
-	if visual != null:
-		visual.flip_h = facing_direction < 0
-
+	visual.flip_h = facing_direction < 0
 	velocity = lane_direction * movement_speed
 
 
@@ -100,89 +95,31 @@ func _register_hand_attack_action() -> void:
 	InputMap.action_add_event("hand_attack", q_event)
 
 
-func _process_hand_combo(delta: float) -> void:
-	if Input.is_action_just_pressed("hand_attack"):
-		if _combo_step == 0 or _combo_chain_elapsed >= combo_chain_window:
-			_combo_step = 1
-		elif _combo_step < 3:
-			_combo_step += 1
-		else:
-			_combo_step = 1
-
-		_combo_elapsed = 0.0
-		_combo_chain_elapsed = 0.0
-
-	if _combo_step == 0:
+func _start_hand_attack() -> void:
+	if not visual.sprite_frames.has_animation("punch"):
+		push_error("Player: Generated punch animation is missing.")
 		return
 
-	_combo_elapsed += delta
-	_combo_chain_elapsed += delta
-
-	var attack_progress := clampf(_combo_elapsed / combo_attack_duration, 0.0, 1.0)
-	var punch_curve := sin(attack_progress * PI)
-	var lunge_distance := combo_lunge_distance
-	if _combo_step == 3:
-		lunge_distance = finisher_lunge_distance
-
-	if visual != null:
-		visual.position.x = _visual_rest_position.x + punch_curve * lunge_distance * facing_direction
-		visual.rotation = punch_curve * 0.08 * facing_direction * _combo_step
-
-	if punch_trail != null:
-		punch_trail.visible = _combo_step < 3
-		punch_trail.position = Vector2(punch_curve * 52.0 * facing_direction, -24.0)
-		punch_trail.scale = Vector2(0.7 + punch_curve * 0.35, 0.7 + punch_curve * 0.35) * facing_direction
-		punch_trail.modulate.a = 1.0 - attack_progress * 0.25
-
-	if finisher_effect != null:
-		finisher_effect.visible = _combo_step == 3
-		finisher_effect.position = Vector2(punch_curve * 74.0 * facing_direction, -finisher_knockup_height * punch_curve)
-		finisher_effect.scale = Vector2.ONE * (0.65 + punch_curve * 0.85)
-		finisher_effect.modulate.a = punch_curve
-
-	if _combo_elapsed >= combo_attack_duration:
-		if visual != null:
-			visual.position = _visual_rest_position
-			visual.rotation = 0.0
-		if punch_trail != null:
-			punch_trail.visible = false
-		if finisher_effect != null:
-			finisher_effect.visible = false
-		_combo_elapsed = 0.0
-
-	if _combo_chain_elapsed >= combo_chain_window:
-		_combo_step = 0
-		_combo_elapsed = 0.0
-		if visual != null:
-			visual.position = _visual_rest_position
-			visual.rotation = 0.0
-		if punch_trail != null:
-			punch_trail.visible = false
-		if finisher_effect != null:
-			finisher_effect.visible = false
+	_is_attacking = true
+	visual.play("punch")
 
 
-func _process_jump(delta: float) -> void:
-	var jump_pressed := Input.is_action_just_pressed("ui_accept")
-	if InputMap.has_action("jump"):
-		jump_pressed = jump_pressed or Input.is_action_just_pressed("jump")
-
-	if not _is_jumping and jump_pressed:
-		_is_jumping = true
-		_jump_elapsed = 0.0
-
-	if not _is_jumping:
-		if visual != null:
-			visual.position = _visual_rest_position
+func _update_animation() -> void:
+	if visual == null:
 		return
 
-	_jump_elapsed += delta
-	var jump_progress := clampf(_jump_elapsed / jump_duration, 0.0, 1.0)
-	if visual != null:
-		visual.position.y = _visual_rest_position.y - 4.0 * jump_height * jump_progress * (1.0 - jump_progress)
+	visual.flip_h = facing_direction < 0
+	if _is_attacking:
+		return
 
-	if jump_progress >= 1.0:
-		_is_jumping = false
-		_jump_elapsed = 0.0
-		if visual != null:
-			visual.position = _visual_rest_position
+	var next_animation := "walk" if velocity.length_squared() > 0.01 else "idle"
+	if visual.sprite_frames.has_animation(next_animation) and visual.animation != next_animation:
+		visual.play(next_animation)
+
+
+func _on_animation_finished() -> void:
+	if visual.animation != "punch":
+		return
+
+	_is_attacking = false
+	_update_animation()

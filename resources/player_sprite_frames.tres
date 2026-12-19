@@ -1,0 +1,72 @@
+[gd_resource type="SpriteFrames" load_steps=14 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/kai/animations/idle/east/frame_000.png" id="idle_000"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/idle/east/frame_001.png" id="idle_001"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/idle/east/frame_002.png" id="idle_002"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/idle/east/frame_003.png" id="idle_003"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/walk/east/frame_000.png" id="walk_000"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/walk/east/frame_001.png" id="walk_001"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/walk/east/frame_002.png" id="walk_002"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/walk/east/frame_003.png" id="walk_003"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/walk/east/frame_004.png" id="walk_004"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/walk/east/frame_005.png" id="walk_005"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/punch/east/frame_000.png" id="punch_000"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/punch/east/frame_001.png" id="punch_001"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/punch/east/frame_002.png" id="punch_002"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("idle_000")
+}, {
+"duration": 1.0,
+"texture": ExtResource("idle_001")
+}, {
+"duration": 1.0,
+"texture": ExtResource("idle_002")
+}, {
+"duration": 1.0,
+"texture": ExtResource("idle_003")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("walk_000")
+}, {
+"duration": 1.0,
+"texture": ExtResource("walk_001")
+}, {
+"duration": 1.0,
+"texture": ExtResource("walk_002")
+}, {
+"duration": 1.0,
+"texture": ExtResource("walk_003")
+}, {
+"duration": 1.0,
+"texture": ExtResource("walk_004")
+}, {
+"duration": 1.0,
+"texture": ExtResource("walk_005")
+}],
+"loop": true,
+"name": &"walk",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("punch_000")
+}, {
+"duration": 1.0,
+"texture": ExtResource("punch_001")
+}, {
+"duration": 1.0,
+"texture": ExtResource("punch_002")
+}],
+"loop": false,
+"name": &"punch",
+"speed": 10.0
+}]
