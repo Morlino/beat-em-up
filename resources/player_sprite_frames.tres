@@ -1,4 +1,4 @@
-[gd_resource type="SpriteFrames" load_steps=14 format=3]
+[gd_resource type="SpriteFrames" load_steps=24 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/kai/animations/idle/east/frame_000.png" id="idle_000"]
 [ext_resource type="Texture2D" path="res://assets/kai/animations/idle/east/frame_001.png" id="idle_001"]
@@ -13,6 +13,16 @@
 [ext_resource type="Texture2D" path="res://assets/kai/animations/punch/east/frame_000.png" id="punch_000"]
 [ext_resource type="Texture2D" path="res://assets/kai/animations/punch/east/frame_001.png" id="punch_001"]
 [ext_resource type="Texture2D" path="res://assets/kai/animations/punch/east/frame_002.png" id="punch_002"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/heavy_punch/east/frame_000.png" id="heavy_000"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/heavy_punch/east/frame_001.png" id="heavy_001"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/heavy_punch/east/frame_002.png" id="heavy_002"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/heavy_punch/east/frame_003.png" id="heavy_003"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/heavy_punch/east/frame_004.png" id="heavy_004"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/guard/east/frame_000.png" id="guard_000"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/guard/east/frame_001.png" id="guard_001"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/guard/east/frame_002.png" id="guard_002"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/guard/east/frame_003.png" id="guard_003"]
+[ext_resource type="Texture2D" path="res://assets/kai/animations/guard/east/frame_004.png" id="guard_004"]
 
 [resource]
 animations = [{
@@ -68,5 +78,45 @@ animations = [{
 }],
 "loop": false,
 "name": &"punch",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("heavy_000")
+}, {
+"duration": 1.0,
+"texture": ExtResource("heavy_001")
+}, {
+"duration": 1.0,
+"texture": ExtResource("heavy_002")
+}, {
+"duration": 1.0,
+"texture": ExtResource("heavy_003")
+}, {
+"duration": 1.0,
+"texture": ExtResource("heavy_004")
+}],
+"loop": false,
+"name": &"heavy_punch",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("guard_000")
+}, {
+"duration": 1.0,
+"texture": ExtResource("guard_001")
+}, {
+"duration": 1.0,
+"texture": ExtResource("guard_002")
+}, {
+"duration": 1.0,
+"texture": ExtResource("guard_003")
+}, {
+"duration": 1.0,
+"texture": ExtResource("guard_004")
+}],
+"loop": false,
+"name": &"guard",
 "speed": 10.0
 }]

@@ -19,7 +19,7 @@ The exact engine features configured in this project are recorded in `project.go
   - `hud.tscn` - prototype health, energy, and level display
 - `scripts/` - gameplay and utility scripts
   - `main.gd` - entry-scene wiring validation
-  - `player.gd` - lane movement, facing, and idle/walk/punch animations
+  - `player.gd` - lane movement, facing, and grounded attack combos
   - `hud.gd` - prototype HP, energy, and level display values
 - `resources/` - reusable resources, added when needed by the small prototype
 - `assets/` - art and other source assets
@@ -38,10 +38,14 @@ The exact engine features configured in this project are recorded in `project.go
 ## Current prototype controls
 
 - Arrow keys: move horizontally and vertically in the fighting lane
-- Q: perform a single punch
+- Q: light attack; press up to three times within the combo window to chain
+- W: heavy attack; press after the first Q in its combo window for a finisher
+- Space: jump
 
-Q currently performs one punch; see `GAME_DESIGN.md` for the planned combo-brawler direction.
+R: hold to guard; attacks are suppressed, movement slows, and incoming damage is reduced while blocking.
+
+E (special) is planned. Dash will later use a double-tap of a movement direction; there is no dedicated dash key. Aerial attacks are not implemented yet.
 
 ## Planned MVP
 
-One compact urban stage, one playable character, lane movement, a short combo with hit detection, small groups of one basic enemy type, health, and a simple restart flow. Special moves, jumping, alternate loadouts, multiple stages, co-op, shops, and RPG progression are out of scope.
+One compact urban stage, one playable character, lane movement, a short combo with hit detection, small groups of one basic enemy type, health, and a simple restart flow. Special moves, alternate loadouts, multiple stages, co-op, shops, and RPG progression are out of scope.

@@ -1,26 +1,57 @@
 extends CharacterBody2D
 
 
+signal health_changed(current_health: int)
+signal defeated
+
 @export var movement_speed: float = 180.0
+@export_range(1.0, 1000.0, 1.0) var jump_impulse: float = 520.0
+@export_range(1.0, 3000.0, 1.0) var jump_gravity: float = 1400.0
+@export_range(1, 1000, 1) var max_health: int = 100
+@export_range(0.05, 1.0, 0.05) var block_damage_multiplier: float = 0.25
 @export var lane_min_x: float = 40.0
 @export var lane_max_x: float = 1240.0
 @export var lane_min_y: float = 330.0
 @export var lane_max_y: float = 620.0
 
-const PUNCH_DAMAGE: int = 25
-const PUNCH_ACTIVE_FRAME: int = 1
+const LIGHT_ATTACK_DAMAGE: int = 25
+const HEAVY_ATTACK_DAMAGE: int = 40
+const COMBO_FINISHER_DAMAGE: int = 50
+const LIGHT_ATTACK_ACTIVE_FRAME: int = 1
+const HEAVY_ATTACK_ACTIVE_FRAME: int = 3
+const COMBO_BUFFER_FRAME: int = 1
 const PUNCH_AREA_FORWARD_OFFSET: float = 32.0
+const MAX_LIGHT_COMBO_STEP: int = 3
+const BLOCK_MOVE_MULTIPLIER: float = 0.4
+
+enum AttackType { NONE, LIGHT, HEAVY, FINISHER }
 
 var facing_direction: int = 1
+var health: int = 0
 var _is_attacking: bool = false
-var _attack_hit_registered: bool = false
+var is_blocking: bool = false
+var is_jumping: bool = false
+var is_defeated: bool = false
+var _current_attack_type: int = AttackType.NONE
+var _queued_attack_type: int = AttackType.NONE
+var _combo_step: int = 0
+var _current_attack_damage: int = 0
+var _attack_hit_enemies: Array[CharacterBody2D] = []
+var _jump_height: float = 0.0
+var _jump_vertical_velocity: float = 0.0
+var _visual_base_position: Vector2
+var _damage_flash_tween: Tween
 
 @onready var visual: AnimatedSprite2D = $Visual
 @onready var attack_area: Area2D = $AttackArea
 
 
 func _ready() -> void:
-	_register_hand_attack_action()
+	_register_player_actions()
+	if max_health <= 0:
+		push_error("Player: max_health must be greater than zero.")
+		set_physics_process(false)
+		return
 	if visual == null:
 		push_error("Player: Visual child is missing.")
 		return
@@ -31,7 +62,9 @@ func _ready() -> void:
 	if attack_area == null:
 		push_error("Player: AttackArea child is missing.")
 		return
-	for animation_name in ["idle", "walk", "punch"]:
+	health = max_health
+	_visual_base_position = visual.position
+	for animation_name in ["idle", "walk", "punch", "heavy_punch", "guard"]:
 		if not visual.sprite_frames.has_animation(animation_name):
 			push_error("Player: Required animation '%s' is missing." % animation_name)
 			return
@@ -40,24 +73,30 @@ func _ready() -> void:
 	visual.play("idle")
 
 
-func _physics_process(_delta: float) -> void:
-	if visual == null or visual.sprite_frames == null or attack_area == null:
+func _physics_process(delta: float) -> void:
+	if is_defeated or visual == null or visual.sprite_frames == null or attack_area == null:
 		return
 
+	_update_blocking_state()
 	_process_lane_movement()
+	_process_jump_input()
+	_update_jump(delta)
 	move_and_slide()
 	position.x = clampf(position.x, lane_min_x, lane_max_x)
 	position.y = clampf(position.y, lane_min_y, lane_max_y)
 
-	if Input.is_action_just_pressed("hand_attack") and not _is_attacking:
-		_start_hand_attack()
+	_process_combat_input()
 
 	_update_animation()
+	var active_frame := (
+		HEAVY_ATTACK_ACTIVE_FRAME
+		if _current_attack_type in [AttackType.HEAVY, AttackType.FINISHER]
+		else LIGHT_ATTACK_ACTIVE_FRAME
+	)
 	if (
 		_is_attacking
-		and visual.animation == "punch"
-		and visual.frame == PUNCH_ACTIVE_FRAME
-		and not _attack_hit_registered
+		and visual.animation in ["punch", "heavy_punch"]
+		and visual.frame == active_frame
 	):
 		_try_hit_enemy()
 
@@ -78,7 +117,8 @@ func _process_lane_movement() -> void:
 
 	visual.flip_h = facing_direction < 0
 	attack_area.position.x = PUNCH_AREA_FORWARD_OFFSET * facing_direction
-	velocity = lane_direction * movement_speed
+	var current_speed := movement_speed * BLOCK_MOVE_MULTIPLIER if is_blocking else movement_speed
+	velocity = lane_direction * current_speed
 
 
 func _get_action_axis(
@@ -102,33 +142,166 @@ func _get_action_axis(
 	return float(positive) - float(negative)
 
 
-func _register_hand_attack_action() -> void:
-	if InputMap.has_action("hand_attack"):
+func _register_player_actions() -> void:
+	_register_key_action(&"light_attack", KEY_Q)
+	_register_key_action(&"heavy_attack", KEY_W)
+	_register_key_action(&"block", KEY_R)
+	_register_key_action(&"jump", KEY_SPACE)
+
+
+func _register_key_action(action_name: StringName, key_code: Key) -> void:
+	if InputMap.has_action(action_name):
 		return
 
-	InputMap.add_action("hand_attack")
-	var q_event := InputEventKey.new()
-	q_event.physical_keycode = KEY_Q
-	InputMap.action_add_event("hand_attack", q_event)
+	InputMap.add_action(action_name)
+	var key_event := InputEventKey.new()
+	key_event.physical_keycode = key_code
+	InputMap.action_add_event(action_name, key_event)
 
 
-func _start_hand_attack() -> void:
-	if not visual.sprite_frames.has_animation("punch"):
-		push_error("Player: Generated punch animation is missing.")
+func take_damage(damage: int) -> void:
+	if is_defeated:
 		return
+	if damage <= 0:
+		push_error("Player: damage must be greater than zero.")
+		return
+
+	var applied_damage := damage
+	if is_blocking:
+		applied_damage = maxi(
+			ceili(float(damage) * block_damage_multiplier),
+			1
+		)
+	health = maxi(health - applied_damage, 0)
+	health_changed.emit(health)
+
+	if health == 0:
+		is_defeated = true
+		is_blocking = false
+		_is_attacking = false
+		velocity = Vector2.ZERO
+		visual.stop()
+		visual.modulate = Color(0.5, 0.35, 0.5, 1.0)
+		set_physics_process(false)
+		defeated.emit()
+		return
+
+	if _damage_flash_tween != null and _damage_flash_tween.is_running():
+		_damage_flash_tween.kill()
+	visual.modulate = Color(1.0, 0.45, 0.72, 1.0)
+	_damage_flash_tween = create_tween()
+	_damage_flash_tween.tween_property(visual, "modulate", Color.WHITE, 0.12)
+
+
+func _process_combat_input() -> void:
+	if is_blocking or is_jumping:
+		return
+
+	if Input.is_action_just_pressed("light_attack"):
+		_request_attack(AttackType.LIGHT)
+	elif Input.is_action_just_pressed("heavy_attack"):
+		_request_attack(AttackType.HEAVY)
+
+
+func _process_jump_input() -> void:
+	if (
+		not Input.is_action_just_pressed("jump")
+		or is_jumping
+		or is_blocking
+		or _is_attacking
+	):
+		return
+
+	is_jumping = true
+	_jump_vertical_velocity = jump_impulse
+
+
+func _update_jump(delta: float) -> void:
+	if not is_jumping:
+		return
+
+	_jump_vertical_velocity -= jump_gravity * delta
+	_jump_height = maxf(_jump_height + _jump_vertical_velocity * delta, 0.0)
+	visual.position.y = _visual_base_position.y - _jump_height
+
+	if is_zero_approx(_jump_height):
+		is_jumping = false
+		_jump_vertical_velocity = 0.0
+		visual.position = _visual_base_position
+
+
+func _update_blocking_state() -> void:
+	var should_block := (
+		Input.is_action_pressed("block")
+		and not _is_attacking
+		and not is_jumping
+	)
+	if should_block == is_blocking:
+		return
+
+	is_blocking = should_block
+	if is_blocking:
+		visual.play("guard")
+	else:
+		_update_animation()
+
+
+func _request_attack(attack_type: int) -> void:
+	if not _is_attacking:
+		_start_attack(attack_type)
+		return
+	if visual.animation != "punch" or visual.frame < COMBO_BUFFER_FRAME:
+		return
+	if _queued_attack_type != AttackType.NONE:
+		return
+
+	if (
+		attack_type == AttackType.LIGHT
+		and _current_attack_type == AttackType.LIGHT
+		and _combo_step < MAX_LIGHT_COMBO_STEP
+	):
+		_queued_attack_type = AttackType.LIGHT
+	elif (
+		attack_type == AttackType.HEAVY
+		and _current_attack_type == AttackType.LIGHT
+		and _combo_step == 1
+	):
+		_queued_attack_type = AttackType.FINISHER
+
+
+func _start_attack(attack_type: int) -> void:
+	var animation_name := "punch" if attack_type == AttackType.LIGHT else "heavy_punch"
+	if not visual.sprite_frames.has_animation(animation_name):
+		push_error("Player: Required attack animation '%s' is missing." % animation_name)
+		return
+
+	match attack_type:
+		AttackType.LIGHT:
+			_combo_step = _combo_step + 1 if _current_attack_type == AttackType.LIGHT else 1
+			_current_attack_damage = LIGHT_ATTACK_DAMAGE
+		AttackType.HEAVY:
+			_combo_step = 0
+			_current_attack_damage = HEAVY_ATTACK_DAMAGE
+		AttackType.FINISHER:
+			_combo_step = 0
+			_current_attack_damage = COMBO_FINISHER_DAMAGE
+		_:
+			push_error("Player: Unsupported attack type.")
+			return
 
 	_is_attacking = true
-	_attack_hit_registered = false
-	visual.play("punch")
+	is_blocking = false
+	_current_attack_type = attack_type
+	_attack_hit_enemies.clear()
+	visual.play(animation_name)
 
 
 func _try_hit_enemy() -> void:
-	var closest_enemy: CharacterBody2D
-	var closest_distance_squared: float = INF
-
 	for overlapping_body in attack_area.get_overlapping_bodies():
 		var enemy := overlapping_body as CharacterBody2D
 		if enemy == null or not enemy.is_in_group("enemies"):
+			continue
+		if _attack_hit_enemies.has(enemy):
 			continue
 		if not enemy.has_method("is_defeated") or not enemy.has_method("take_hit"):
 			push_error("Player: Enemy in the enemies group is missing combat methods.")
@@ -136,16 +309,8 @@ func _try_hit_enemy() -> void:
 		if bool(enemy.call("is_defeated")):
 			continue
 
-		var distance_squared := global_position.distance_squared_to(enemy.global_position)
-		if distance_squared < closest_distance_squared:
-			closest_enemy = enemy
-			closest_distance_squared = distance_squared
-
-	if closest_enemy == null:
-		return
-
-	closest_enemy.call("take_hit", PUNCH_DAMAGE, facing_direction)
-	_attack_hit_registered = true
+		enemy.call("take_hit", _current_attack_damage, facing_direction)
+		_attack_hit_enemies.append(enemy)
 
 
 func _update_animation() -> void:
@@ -153,7 +318,7 @@ func _update_animation() -> void:
 		return
 
 	visual.flip_h = facing_direction < 0
-	if _is_attacking:
+	if _is_attacking or is_blocking:
 		return
 
 	var next_animation := "walk" if velocity.length_squared() > 0.01 else "idle"
@@ -162,8 +327,16 @@ func _update_animation() -> void:
 
 
 func _on_animation_finished() -> void:
-	if visual.animation != "punch":
+	if visual.animation not in ["punch", "heavy_punch"]:
+		return
+
+	if _queued_attack_type != AttackType.NONE:
+		var next_attack_type := _queued_attack_type
+		_queued_attack_type = AttackType.NONE
+		_start_attack(next_attack_type)
 		return
 
 	_is_attacking = false
+	_current_attack_type = AttackType.NONE
+	_combo_step = 0
 	_update_animation()

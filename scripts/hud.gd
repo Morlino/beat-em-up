@@ -10,6 +10,7 @@ extends Control
 @onready var level_label: Label = $Stats/LevelLabel
 @onready var hp_fill: ColorRect = $Stats/Bars/HPTrack/HPFill
 @onready var energy_fill: ColorRect = $Stats/Bars/EnergyTrack/EnergyFill
+@onready var encounter_label: Label = $EncounterLabel
 
 
 func _ready() -> void:
@@ -35,6 +36,16 @@ func set_energy(value: float) -> void:
 func set_level(value: int) -> void:
 	level = maxi(value, 1)
 	level_label.text = "Lv. %d" % level
+
+
+func set_enemies_remaining(count: int) -> void:
+	encounter_label.text = "ENEMIES %02d" % maxi(count, 0)
+	encounter_label.visible = true
+
+
+func show_encounter_clear() -> void:
+	encounter_label.text = "AREA CLEAR"
+	encounter_label.visible = true
 
 
 func _set_bar_fill(fill: ColorRect, value: float, maximum: float) -> void:

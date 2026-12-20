@@ -71,7 +71,7 @@ Include only:
 
 ## Out of scope
 
-- Special moves, jumping, and dodging.
+- Special moves and dodging.
 - Interchangeable prosthetics or equipment that changes gameplay.
 - Multiple enemy archetypes, large waves, and complex enemy AI.
 - Energy meters, levels, experience, inventory, and progression.
@@ -89,4 +89,4 @@ Include only:
 
 ## Current prototype status
 
-The prototype has player lane movement, facing, idle/walk/punch animations, a HUD, and one basic enemy. The punch has a short active frame, hits one nearby enemy once per swing, and applies damage, knockback, a hit flash, and defeat feedback. The current sprite and animations still reflect the earlier design and do not yet match `KAI_CHARACTER.md`. Timed combos, enemy AI and attacks, player damage, enemy groups, and stage flow remain to be built.
+The prototype has player lane movement, facing, idle/walk/punch animations, a HUD, and a group of three Jackal Punks that approach Kai, avoid crowding, stagger their attacks, and signal when the area is clear. Enemy attacks are telegraphed and deal damage; one player attack can hit each overlapping enemy once. Ground attacks include a three-hit light chain, a standalone heavy, and a light-to-heavy finisher; heavy attacks use a dedicated animation. Space performs a jump by lifting the visual while preserving the player's lane position; ground attacks are disabled while airborne, and aerial attacks are not implemented yet. Holding R plays a guard transition, then holds the guard pose while slowing movement, preventing attacks, and reducing incoming damage. The current sprite and animations still reflect the earlier design and do not yet match `KAI_CHARACTER.md`. Special attacks, aerial attacks, and stage flow remain to be built.

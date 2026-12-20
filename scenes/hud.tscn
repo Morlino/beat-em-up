@@ -1,8 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Texture2D" path="res://assets/player_portrait.png" id="2_portrait"]
-[ext_resource type="Texture2D" path="res://assets/fist_icon.png" id="3_fist"]
 
 [node name="HUD" type="Control"]
 layout_mode = 3
@@ -103,78 +102,18 @@ text = "EN"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="AbilityBar" type="Control" parent="."]
+[node name="EncounterLabel" type="Label" parent="."]
 layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 20.0
-offset_top = -96.0
-offset_right = 338.0
-offset_bottom = -20.0
-grow_vertical = 0
-mouse_filter = 2
-
-[node name="QSlot" type="ColorRect" parent="AbilityBar"]
-layout_mode = 0
-offset_right = 72.0
-offset_bottom = 72.0
-color = Color(0.0352941, 0.0392157, 0.0862745, 0.96)
-
-[node name="FistIcon" type="TextureRect" parent="AbilityBar"]
-layout_mode = 0
-offset_left = 8.0
-offset_top = 4.0
-offset_right = 64.0
-offset_bottom = 60.0
-texture = ExtResource("3_fist")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="QLabel" type="Label" parent="AbilityBar"]
-layout_mode = 0
-offset_top = 52.0
-offset_right = 72.0
-offset_bottom = 72.0
-text = "Q"
-horizontal_alignment = 1
-vertical_alignment = 2
-
-[node name="WSlot" type="PanelContainer" parent="AbilityBar"]
-layout_mode = 0
-offset_left = 82.0
-offset_right = 154.0
-offset_bottom = 72.0
-modulate = Color(0.45, 0.45, 0.55, 1)
-
-[node name="WLabel" type="Label" parent="WSlot"]
-layout_mode = 2
-text = "W"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="ESlot" type="PanelContainer" parent="AbilityBar"]
-layout_mode = 0
-offset_left = 164.0
-offset_right = 236.0
-offset_bottom = 72.0
-modulate = Color(0.45, 0.45, 0.55, 1)
-
-[node name="ELabel" type="Label" parent="ESlot"]
-layout_mode = 2
-text = "E"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="RSlot" type="PanelContainer" parent="AbilityBar"]
-layout_mode = 0
-offset_left = 246.0
-offset_right = 318.0
-offset_bottom = 72.0
-modulate = Color(0.45, 0.45, 0.55, 1)
-
-[node name="RLabel" type="Label" parent="RSlot"]
-layout_mode = 2
-text = "R"
-horizontal_alignment = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -240.0
+offset_top = 22.0
+offset_right = -20.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(1, 0.839216, 0.956863, 1)
+theme_override_colors/font_outline_color = Color(0.0352941, 0.027451, 0.0862745, 1)
+theme_override_constants/outline_size = 4
+text = "ENEMIES 00"
+horizontal_alignment = 2
 vertical_alignment = 1

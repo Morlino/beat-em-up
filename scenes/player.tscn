@@ -10,12 +10,12 @@ height = 48.0
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_attack"]
 size = Vector2(64, 28)
 
-[node name="Player" type="CharacterBody2D"]
+[node name="Player" type="CharacterBody2D" groups=["players"]]
 script = ExtResource("1_player")
 
 [node name="Visual" type="AnimatedSprite2D" parent="."]
 position = Vector2(0, -29)
-scale = Vector2(1.0, 1.0)
+scale = Vector2(2.4, 2.4)
 texture_filter = 1
 sprite_frames = ExtResource("2_frames")
 animation = &"idle"
