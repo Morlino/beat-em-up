@@ -1,6 +1,6 @@
 extends CharacterBody2D
 
-enum AIState { APPROACH, WINDUP, RECOVERY }
+enum AIState { APPROACH, WINDUP, RECOVERY, HITSTUN, KNOCKED_DOWN, GETTING_UP }
 
 signal defeated
 
@@ -16,11 +16,16 @@ signal defeated
 @export_range(0.0, 2.0, 0.1) var attack_delay_offset: float = 0.0
 @export_range(1.0, 200.0, 1.0) var separation_radius: float = 54.0
 @export_range(0.0, 3.0, 0.1) var separation_weight: float = 1.5
+@export var ai_enabled: bool = true
 
 const HEALTH_FILL_WIDTH: float = 44.0
 const HIT_FLASH_COLOR: Color = Color(1.0, 0.45, 0.72, 1.0)
 const TELEGRAPH_COLOR: Color = Color(1.0, 0.72, 0.22, 1.0)
 const ATTACK_COLOR: Color = Color(1.0, 0.25, 0.3, 1.0)
+const HITSTUN_DURATION: float = 0.18
+const KNOCKDOWN_DURATION: float = 1.0
+const GET_UP_DURATION: float = 0.35
+const KNOCKDOWN_ROTATION: float = 1.309
 const LANE_MIN_X: float = 40.0
 const LANE_MAX_X: float = 1240.0
 const LANE_MIN_Y: float = 330.0
@@ -34,8 +39,11 @@ var _ai_state: AIState = AIState.APPROACH
 var _state_timer: float = 0.0
 var _opening_attack_delay: float = 0.0
 var _knockback_velocity_x: float = 0.0
+var _visual_base_position: Vector2
+var _pose_tween: Tween
 
 @onready var visual: Node2D = $Visual
+@onready var shadow: Polygon2D = $Visual/Shadow
 @onready var health_bar: Node2D = $HealthBar
 @onready var health_fill: ColorRect = $HealthBar/Fill
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
@@ -63,6 +71,7 @@ func _ready() -> void:
 
 	health = max_health
 	_opening_attack_delay = attack_delay_offset
+	_visual_base_position = visual.position
 	_update_health_bar()
 
 
@@ -73,15 +82,11 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		return
 
-	if not is_zero_approx(_knockback_velocity_x):
-		_knockback_velocity_x = move_toward(
-			_knockback_velocity_x,
-			0.0,
-			knockback_friction * delta
-		)
-		velocity = Vector2(_knockback_velocity_x, 0.0)
-		move_and_slide()
-		_clamp_to_lane()
+	if not ai_enabled and _ai_state in [AIState.APPROACH, AIState.WINDUP, AIState.RECOVERY]:
+		_ai_state = AIState.APPROACH
+		_state_timer = 0.0
+		velocity = Vector2.ZERO
+		visual.modulate = Color.WHITE
 		return
 
 	match _ai_state:
@@ -91,10 +96,23 @@ func _physics_process(delta: float) -> void:
 			_update_windup(delta)
 		AIState.RECOVERY:
 			_update_recovery(delta)
+		AIState.HITSTUN:
+			_update_hitstun(delta, ai_enabled)
+		AIState.KNOCKED_DOWN:
+			_update_knocked_down(delta, ai_enabled)
+		AIState.GETTING_UP:
+			_update_getting_up(delta)
 
 
-func take_hit(damage: int, attack_direction: int) -> void:
+func take_hit(
+	damage: int,
+	attack_direction: int,
+	knockback_multiplier: float = 1.0,
+	causes_knockdown: bool = false
+) -> void:
 	if _is_defeated:
+		return
+	if _ai_state == AIState.GETTING_UP:
 		return
 	if damage <= 0:
 		push_error("BasicEnemy: damage must be greater than zero.")
@@ -102,22 +120,133 @@ func take_hit(damage: int, attack_direction: int) -> void:
 	if attack_direction == 0:
 		push_error("BasicEnemy: attack_direction must be -1 or 1.")
 		return
+	if knockback_multiplier <= 0.0:
+		push_error("BasicEnemy: knockback_multiplier must be greater than zero.")
+		return
 
+	var was_knocked_down := _ai_state == AIState.KNOCKED_DOWN
 	health = maxi(health - damage, 0)
 	_update_health_bar()
-	_knockback_velocity_x = knockback_speed * signf(float(attack_direction))
-	_ai_state = AIState.APPROACH
-	_state_timer = 0.0
-	visual.modulate = Color.WHITE
 
 	if health == 0:
-		_defeat()
-	else:
+		_defeat(attack_direction)
+	elif was_knocked_down:
 		_play_hit_flash()
+	elif causes_knockdown:
+		_enter_knockdown(attack_direction, knockback_multiplier)
+	else:
+		_enter_hitstun(attack_direction, knockback_multiplier)
 
 
 func is_defeated() -> bool:
 	return _is_defeated
+
+
+func is_knocked_down() -> bool:
+	return _ai_state in [AIState.KNOCKED_DOWN, AIState.GETTING_UP]
+
+
+func _enter_hitstun(attack_direction: int, knockback_multiplier: float) -> void:
+	_ai_state = AIState.HITSTUN
+	_state_timer = HITSTUN_DURATION
+	_knockback_velocity_x = (
+		knockback_speed * knockback_multiplier * signf(float(attack_direction))
+	)
+	_play_hit_flash()
+
+
+func _enter_knockdown(attack_direction: int, knockback_multiplier: float) -> void:
+	_ai_state = AIState.KNOCKED_DOWN
+	_state_timer = KNOCKDOWN_DURATION
+	_knockback_velocity_x = (
+		knockback_speed * knockback_multiplier * signf(float(attack_direction))
+	)
+	if _hit_tween != null and _hit_tween.is_running():
+		_hit_tween.kill()
+
+	visual.modulate = Color.WHITE
+	_start_fall_pose(attack_direction)
+
+
+func _start_fall_pose(attack_direction: int) -> void:
+	if _pose_tween != null and _pose_tween.is_running():
+		_pose_tween.kill()
+
+	health_bar.visible = false
+	shadow.visible = false
+	_pose_tween = create_tween().set_parallel(true)
+	_pose_tween.tween_property(
+		visual,
+		"rotation",
+		KNOCKDOWN_ROTATION * signf(float(attack_direction)),
+		0.16
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_pose_tween.tween_property(
+		visual,
+		"position",
+		Vector2(_visual_base_position.x, 0.0),
+		0.16
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _update_hitstun(delta: float, apply_knockback: bool) -> void:
+	if apply_knockback:
+		_apply_knockback_motion(delta)
+	else:
+		velocity = Vector2.ZERO
+
+	_state_timer -= delta
+	if _state_timer <= 0.0:
+		_knockback_velocity_x = 0.0
+		_ai_state = AIState.APPROACH
+
+
+func _update_knocked_down(delta: float, apply_knockback: bool) -> void:
+	if apply_knockback:
+		_apply_knockback_motion(delta)
+	else:
+		velocity = Vector2.ZERO
+
+	_state_timer -= delta
+	if _state_timer <= 0.0:
+		_start_getting_up()
+
+
+func _start_getting_up() -> void:
+	_ai_state = AIState.GETTING_UP
+	_state_timer = GET_UP_DURATION
+	shadow.visible = true
+	if _pose_tween != null and _pose_tween.is_running():
+		_pose_tween.kill()
+	_pose_tween = create_tween().set_parallel(true)
+	_pose_tween.tween_property(visual, "rotation", 0.0, GET_UP_DURATION)
+	_pose_tween.tween_property(visual, "position", _visual_base_position, GET_UP_DURATION)
+
+
+func _update_getting_up(delta: float) -> void:
+	velocity = Vector2.ZERO
+	_state_timer -= delta
+	if _state_timer > 0.0:
+		return
+
+	_ai_state = AIState.APPROACH
+	_knockback_velocity_x = 0.0
+	visual.rotation = 0.0
+	visual.position = _visual_base_position
+	visual.modulate = Color.WHITE
+	health_bar.visible = true
+
+
+func _apply_knockback_motion(delta: float) -> void:
+	_knockback_velocity_x = move_toward(
+		_knockback_velocity_x,
+		0.0,
+		knockback_friction * delta
+	)
+	velocity = Vector2(_knockback_velocity_x, 0.0)
+	if not is_zero_approx(_knockback_velocity_x):
+		move_and_slide()
+		_clamp_to_lane()
 
 
 func _approach_player() -> void:
@@ -233,17 +362,22 @@ func _play_hit_flash() -> void:
 	_hit_tween.tween_property(visual, "modulate", Color.WHITE, 0.12)
 
 
-func _defeat() -> void:
+func _defeat(attack_direction: int) -> void:
 	_is_defeated = true
 	velocity = Vector2.ZERO
 	_knockback_velocity_x = 0.0
 	collision_layer = 0
 	collision_shape.set_deferred("disabled", true)
-	health_bar.visible = false
+	if _hit_tween != null and _hit_tween.is_running():
+		_hit_tween.kill()
+	visual.modulate = Color.WHITE
+	_start_fall_pose(attack_direction)
 
-	var defeat_tween := create_tween().set_parallel(true)
-	var defeat_scale := visual.scale * 0.75
+	var defeat_tween := create_tween()
+	defeat_tween.tween_interval(0.16)
+	for _blink in range(2):
+		defeat_tween.tween_property(visual, "modulate:a", 0.0, 0.08)
+		defeat_tween.tween_property(visual, "modulate:a", 1.0, 0.08)
+	defeat_tween.tween_property(visual, "modulate:a", 0.0, 0.16)
+	defeat_tween.tween_callback(queue_free)
 	defeated.emit()
-	defeat_tween.tween_property(visual, "modulate:a", 0.0, 0.2)
-	defeat_tween.tween_property(visual, "scale", defeat_scale, 0.2)
-	defeat_tween.chain().tween_callback(queue_free)

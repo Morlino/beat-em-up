@@ -22,7 +22,33 @@ const HEAVY_ATTACK_ACTIVE_FRAME: int = 3
 const COMBO_BUFFER_FRAME: int = 1
 const PUNCH_AREA_FORWARD_OFFSET: float = 32.0
 const MAX_LIGHT_COMBO_STEP: int = 3
+const LIGHT_COMBO_FINISHER_KNOCKBACK_MULTIPLIER: float = 2.5
 const BLOCK_MOVE_MULTIPLIER: float = 0.4
+
+var _punch_whoosh_sounds: Array[AudioStream] = [
+	preload("res://assets/audio/sfx/punch_whoosh_01.mp3"),
+	preload("res://assets/audio/sfx/punch_whoosh_02.mp3"),
+	preload("res://assets/audio/sfx/punch_whoosh_03.mp3"),
+	preload("res://assets/audio/sfx/punch_whoosh_04.mp3"),
+]
+var _hit_impact_sounds: Array[AudioStream] = [
+	preload("res://assets/audio/sfx/hit_impact_01.mp3"),
+	preload("res://assets/audio/sfx/hit_impact_02.mp3"),
+	preload("res://assets/audio/sfx/hit_impact_03.mp3"),
+	preload("res://assets/audio/sfx/hit_impact_04.mp3"),
+]
+var _guard_block_sounds: Array[AudioStream] = [
+	preload("res://assets/audio/sfx/guard_block_01.mp3"),
+	preload("res://assets/audio/sfx/guard_block_02.mp3"),
+	preload("res://assets/audio/sfx/guard_block_03.mp3"),
+	preload("res://assets/audio/sfx/guard_block_04.mp3"),
+]
+var _jump_land_sounds: Array[AudioStream] = [
+	preload("res://assets/audio/sfx/jump_land_01.mp3"),
+	preload("res://assets/audio/sfx/jump_land_02.mp3"),
+	preload("res://assets/audio/sfx/jump_land_03.mp3"),
+	preload("res://assets/audio/sfx/jump_land_04.mp3"),
+]
 
 enum AttackType { NONE, LIGHT, HEAVY, FINISHER }
 
@@ -36,6 +62,7 @@ var _current_attack_type: int = AttackType.NONE
 var _queued_attack_type: int = AttackType.NONE
 var _combo_step: int = 0
 var _current_attack_damage: int = 0
+var _has_played_hit_sfx: bool = false
 var _attack_hit_enemies: Array[CharacterBody2D] = []
 var _jump_height: float = 0.0
 var _jump_vertical_velocity: float = 0.0
@@ -44,6 +71,10 @@ var _damage_flash_tween: Tween
 
 @onready var visual: AnimatedSprite2D = $Visual
 @onready var attack_area: Area2D = $AttackArea
+@onready var punch_whoosh_audio: AudioStreamPlayer = $PunchWhooshAudio
+@onready var hit_impact_audio: AudioStreamPlayer = $HitImpactAudio
+@onready var guard_block_audio: AudioStreamPlayer = $GuardBlockAudio
+@onready var jump_land_audio: AudioStreamPlayer = $JumpLandAudio
 
 
 func _ready() -> void:
@@ -61,6 +92,14 @@ func _ready() -> void:
 		return
 	if attack_area == null:
 		push_error("Player: AttackArea child is missing.")
+		return
+	if (
+		punch_whoosh_audio == null
+		or hit_impact_audio == null
+		or guard_block_audio == null
+		or jump_land_audio == null
+	):
+		push_error("Player: Required SFX audio players are missing.")
 		return
 	health = max_health
 	_visual_base_position = visual.position
@@ -168,6 +207,7 @@ func take_damage(damage: int) -> void:
 
 	var applied_damage := damage
 	if is_blocking:
+		_play_random_sfx(guard_block_audio, _guard_block_sounds)
 		applied_damage = maxi(
 			ceili(float(damage) * block_damage_multiplier),
 			1
@@ -214,6 +254,7 @@ func _process_jump_input() -> void:
 
 	is_jumping = true
 	_jump_vertical_velocity = jump_impulse
+	_play_random_sfx(jump_land_audio, _jump_land_sounds)
 
 
 func _update_jump(delta: float) -> void:
@@ -293,6 +334,8 @@ func _start_attack(attack_type: int) -> void:
 	is_blocking = false
 	_current_attack_type = attack_type
 	_attack_hit_enemies.clear()
+	_has_played_hit_sfx = false
+	_play_random_sfx(punch_whoosh_audio, _punch_whoosh_sounds)
 	visual.play(animation_name)
 
 
@@ -309,8 +352,29 @@ func _try_hit_enemy() -> void:
 		if bool(enemy.call("is_defeated")):
 			continue
 
-		enemy.call("take_hit", _current_attack_damage, facing_direction)
+		var knockback_multiplier := 1.0
+		var causes_knockdown := false
+		if (
+			_current_attack_type == AttackType.LIGHT
+			and _combo_step == MAX_LIGHT_COMBO_STEP
+		):
+			knockback_multiplier = LIGHT_COMBO_FINISHER_KNOCKBACK_MULTIPLIER
+			causes_knockdown = true
+		elif _current_attack_type in [AttackType.HEAVY, AttackType.FINISHER]:
+			knockback_multiplier = 2.0
+			causes_knockdown = true
+
+		enemy.call(
+			"take_hit",
+			_current_attack_damage,
+			facing_direction,
+			knockback_multiplier,
+			causes_knockdown
+		)
 		_attack_hit_enemies.append(enemy)
+		if not _has_played_hit_sfx:
+			_play_random_sfx(hit_impact_audio, _hit_impact_sounds)
+			_has_played_hit_sfx = true
 
 
 func _update_animation() -> void:
@@ -340,3 +404,18 @@ func _on_animation_finished() -> void:
 	_current_attack_type = AttackType.NONE
 	_combo_step = 0
 	_update_animation()
+
+
+func _play_random_sfx(
+	audio_player: AudioStreamPlayer,
+	sound_variants: Array[AudioStream]
+) -> void:
+	if audio_player == null:
+		push_error("Player: SFX audio player is missing.")
+		return
+	if sound_variants.is_empty():
+		push_error("Player: No SFX variants are configured.")
+		return
+
+	audio_player.stream = sound_variants.pick_random()
+	audio_player.play()

@@ -24,6 +24,14 @@ animation = &"idle"
 position = Vector2(0, -24)
 shape = SubResource("CapsuleShape2D_player")
 
+[node name="PunchWhooshAudio" type="AudioStreamPlayer" parent="."]
+
+[node name="HitImpactAudio" type="AudioStreamPlayer" parent="."]
+
+[node name="GuardBlockAudio" type="AudioStreamPlayer" parent="."]
+
+[node name="JumpLandAudio" type="AudioStreamPlayer" parent="."]
+
 [node name="AttackArea" type="Area2D" parent="."]
 position = Vector2(32, -24)
 collision_layer = 0
