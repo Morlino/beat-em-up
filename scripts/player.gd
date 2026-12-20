@@ -7,10 +7,16 @@ extends CharacterBody2D
 @export var lane_min_y: float = 330.0
 @export var lane_max_y: float = 620.0
 
+const PUNCH_DAMAGE: int = 25
+const PUNCH_ACTIVE_FRAME: int = 1
+const PUNCH_AREA_FORWARD_OFFSET: float = 32.0
+
 var facing_direction: int = 1
 var _is_attacking: bool = false
+var _attack_hit_registered: bool = false
 
 @onready var visual: AnimatedSprite2D = $Visual
+@onready var attack_area: Area2D = $AttackArea
 
 
 func _ready() -> void:
@@ -22,6 +28,9 @@ func _ready() -> void:
 	if visual.sprite_frames == null:
 		push_error("Player: Visual has no SpriteFrames resource.")
 		return
+	if attack_area == null:
+		push_error("Player: AttackArea child is missing.")
+		return
 	for animation_name in ["idle", "walk", "punch"]:
 		if not visual.sprite_frames.has_animation(animation_name):
 			push_error("Player: Required animation '%s' is missing." % animation_name)
@@ -32,7 +41,7 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if visual == null or visual.sprite_frames == null:
+	if visual == null or visual.sprite_frames == null or attack_area == null:
 		return
 
 	_process_lane_movement()
@@ -44,6 +53,13 @@ func _physics_process(_delta: float) -> void:
 		_start_hand_attack()
 
 	_update_animation()
+	if (
+		_is_attacking
+		and visual.animation == "punch"
+		and visual.frame == PUNCH_ACTIVE_FRAME
+		and not _attack_hit_registered
+	):
+		_try_hit_enemy()
 
 
 func _process_lane_movement() -> void:
@@ -61,6 +77,7 @@ func _process_lane_movement() -> void:
 		facing_direction = 1
 
 	visual.flip_h = facing_direction < 0
+	attack_area.position.x = PUNCH_AREA_FORWARD_OFFSET * facing_direction
 	velocity = lane_direction * movement_speed
 
 
@@ -101,7 +118,34 @@ func _start_hand_attack() -> void:
 		return
 
 	_is_attacking = true
+	_attack_hit_registered = false
 	visual.play("punch")
+
+
+func _try_hit_enemy() -> void:
+	var closest_enemy: CharacterBody2D
+	var closest_distance_squared: float = INF
+
+	for overlapping_body in attack_area.get_overlapping_bodies():
+		var enemy := overlapping_body as CharacterBody2D
+		if enemy == null or not enemy.is_in_group("enemies"):
+			continue
+		if not enemy.has_method("is_defeated") or not enemy.has_method("take_hit"):
+			push_error("Player: Enemy in the enemies group is missing combat methods.")
+			continue
+		if bool(enemy.call("is_defeated")):
+			continue
+
+		var distance_squared := global_position.distance_squared_to(enemy.global_position)
+		if distance_squared < closest_distance_squared:
+			closest_enemy = enemy
+			closest_distance_squared = distance_squared
+
+	if closest_enemy == null:
+		return
+
+	closest_enemy.call("take_hit", PUNCH_DAMAGE, facing_direction)
+	_attack_hit_registered = true
 
 
 func _update_animation() -> void:
